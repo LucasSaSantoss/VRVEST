@@ -24,7 +24,7 @@ router.post(
   "/tempEmpl",
   authMiddleware,
   upload.single("avatarImage"),
-  createTempEmpl
+  createTempEmpl,
 );
 router.get("/", getEmpl); // Listar Funcionários
 router.post("/registrarKit", registrarKit); // Registra Pendência através do cpf

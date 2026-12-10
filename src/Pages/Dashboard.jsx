@@ -19,7 +19,7 @@ import {
 } from "react-icons/fa";
 import { HiOutlineReceiptTax } from "react-icons/hi";
 import { CgLogOff } from "react-icons/cg";
-import { FaUserGear,FaMagnifyingGlass } from "react-icons/fa6";
+import { FaUserGear, FaMagnifyingGlass } from "react-icons/fa6";
 
 import DashBoardVRVest from "../Components/DashboardComponents/DashboardScreen";
 import RelatorioFinanceiroAtrasados from "../Components/Relatorios/RelatorioFinanceiroAtrasados";
@@ -43,10 +43,10 @@ import BaixaDpUniformes from "../Components/Uniformes/BaixaDpUniformes";
 import DevolucaoUniformes from "../Components/Uniformes/DevolucaoUniformes";
 import EmprestimoUniformes from "../Components/Uniformes/EmprestimoUniformes";
 import DevolucaoEmprestimos from "../Components/Uniformes/DevolucaoEmprestimos";
-import LogsList from "../Components/Logs/LogsScreen";
+import LogsList from "../Components/LogScreen/LogsScreen";
 
 const UNIFORMES_RELEASE_MODE = String(
-  import.meta.env.VITE_UNIFORMES_FASE_LIBERACAO || "BY_PROFILE"
+  import.meta.env.VITE_UNIFORMES_FASE_LIBERACAO || "BY_PROFILE",
 ).toUpperCase();
 
 const isUniformesAdminOnly = () => UNIFORMES_RELEASE_MODE === "ADMIN_ONLY";
@@ -232,7 +232,7 @@ export default function Dashboard() {
       baixaDpUniformes: <BaixaDpUniformes />,
       logs: <LogsList />,
     }),
-    []
+    [],
   );
 
   const showTemporaryPopup = (msg) => {
@@ -262,12 +262,13 @@ export default function Dashboard() {
           // [MANUTENCAO] Data: 2026-06-05
           // [MANUTENCAO] Autor: Márlon Etiene
           const nivel = Number(decodedToken.level || 0);
-          console.log(nivel);
+
           setLevelUser(nivel);
           setUserName(decodedToken.name || decodedToken.username || "Usuário");
           const requestedTab = searchParams.get("tab");
           const hasRequestedTab =
-            requestedTab && Object.prototype.hasOwnProperty.call(pages, requestedTab);
+            requestedTab &&
+            Object.prototype.hasOwnProperty.call(pages, requestedTab);
 
           const defaultTab = getDefaultTabByLevel(nivel);
 
@@ -451,72 +452,143 @@ export default function Dashboard() {
                 >
                   <div className="flex items-center">
                     <LuShirt className="text-xl" />
-                    <span className={`ml-3 ${hovered ? "opacity-100" : "hidden"}`}>
+                    <span
+                      className={`ml-3 ${hovered ? "opacity-100" : "hidden"}`}
+                    >
                       Uniformes
                     </span>
                   </div>
                   {hovered && (
                     <span className="text-sm">
-                      {submenuUniformesOpen ? <LuChevronUp /> : <LuChevronDown />}
+                      {submenuUniformesOpen ? (
+                        <LuChevronUp />
+                      ) : (
+                        <LuChevronDown />
+                      )}
                     </span>
                   )}
                 </div>
                 {submenuUniformesOpen && hovered && (
                   <ul className="ml-6 mt-1 space-y-1 text-sm overflow-y-auto">
                     {canAccessTabByLevel(levelUser, "cadastroUniformes") && (
-                      <li className="cursor-pointer hover:text-gray-300" onClick={() => selectTab("cadastroUniformes")}>Cadastro de Uniformes</li>
+                      <li
+                        className="cursor-pointer hover:text-gray-300"
+                        onClick={() => selectTab("cadastroUniformes")}
+                      >
+                        Cadastro de Uniformes
+                      </li>
                     )}
                     {(canAccessTabByLevel(levelUser, "cadastroUniformes") ||
                       canAccessTabByLevel(levelUser, "estoqueUniformes")) && (
                       <li className="my-1 border-t border-white/30" />
                     )}
                     {canAccessTabByLevel(levelUser, "estoqueUniformes") && (
-                      <li className="cursor-pointer hover:text-gray-300" onClick={() => selectTab("estoqueUniformes")}>Estoque de Uniformes</li>
+                      <li
+                        className="cursor-pointer hover:text-gray-300"
+                        onClick={() => selectTab("estoqueUniformes")}
+                      >
+                        Estoque de Uniformes
+                      </li>
                     )}
                     {(canAccessTabByLevel(levelUser, "cadastroUniformes") ||
                       canAccessTabByLevel(levelUser, "estoqueUniformes") ||
-                      canAccessTabByLevel(levelUser, "cautelasLegadasUniformes")) && (
-                      <li className="my-1 border-t border-white/30" />
-                    )}
+                      canAccessTabByLevel(
+                        levelUser,
+                        "cautelasLegadasUniformes",
+                      )) && <li className="my-1 border-t border-white/30" />}
                     {canAccessTabByLevel(levelUser, "retiradaUniformes") && (
-                      <li className="cursor-pointer hover:text-gray-300" onClick={() => selectTab("retiradaUniformes")}>Retirada de Uniformes</li>
+                      <li
+                        className="cursor-pointer hover:text-gray-300"
+                        onClick={() => selectTab("retiradaUniformes")}
+                      >
+                        Retirada de Uniformes
+                      </li>
                     )}
                     {canAccessTabByLevel(levelUser, "devolucaoUniformes") && (
-                      <li className="cursor-pointer hover:text-gray-300" onClick={() => selectTab("devolucaoUniformes")}>Devolução de Uniformes</li>
+                      <li
+                        className="cursor-pointer hover:text-gray-300"
+                        onClick={() => selectTab("devolucaoUniformes")}
+                      >
+                        Devolução de Uniformes
+                      </li>
                     )}
                     {(canAccessTabByLevel(levelUser, "retiradaUniformes") ||
-                      canAccessTabByLevel(levelUser, "retiradaRetroativaUniformes") ||
+                      canAccessTabByLevel(
+                        levelUser,
+                        "retiradaRetroativaUniformes",
+                      ) ||
                       canAccessTabByLevel(levelUser, "devolucaoUniformes")) && (
                       <li className="my-1 border-t border-white/30" />
                     )}
-                    {canAccessTabByLevel(levelUser, "retiradaRetroativaUniformes") && (
-                      <li className="cursor-pointer hover:text-gray-300" onClick={() => selectTab("retiradaRetroativaUniformes")}>Registrar Retirada Anterior</li>
+                    {canAccessTabByLevel(
+                      levelUser,
+                      "retiradaRetroativaUniformes",
+                    ) && (
+                      <li
+                        className="cursor-pointer hover:text-gray-300"
+                        onClick={() => selectTab("retiradaRetroativaUniformes")}
+                      >
+                        Registrar Retirada Anterior
+                      </li>
                     )}
-                    {canAccessTabByLevel(levelUser, "cautelasLegadasUniformes") && (
-                      <li className="cursor-pointer hover:text-gray-300" onClick={() => selectTab("cautelasLegadasUniformes")}>Consulta Retiradas Anteriores</li>
+                    {canAccessTabByLevel(
+                      levelUser,
+                      "cautelasLegadasUniformes",
+                    ) && (
+                      <li
+                        className="cursor-pointer hover:text-gray-300"
+                        onClick={() => selectTab("cautelasLegadasUniformes")}
+                      >
+                        Consulta Retiradas Anteriores
+                      </li>
                     )}
-                    {canAccessTabByLevel(levelUser, "cautelasLegadasUniformes") && (
-                      <li className="my-1 border-t border-white/30" />
-                    )}
+                    {canAccessTabByLevel(
+                      levelUser,
+                      "cautelasLegadasUniformes",
+                    ) && <li className="my-1 border-t border-white/30" />}
 
                     {canAccessTabByLevel(levelUser, "emprestimoUniformes") && (
-                      <li className="cursor-pointer hover:text-gray-300" onClick={() => selectTab("emprestimoUniformes")}>Empréstimo de Uniformes</li>
+                      <li
+                        className="cursor-pointer hover:text-gray-300"
+                        onClick={() => selectTab("emprestimoUniformes")}
+                      >
+                        Empréstimo de Uniformes
+                      </li>
                     )}
                     {canAccessTabByLevel(levelUser, "devolucaoEmprestimos") && (
-                      <li className="cursor-pointer hover:text-gray-300" onClick={() => selectTab("devolucaoEmprestimos")}>Devolução de Empréstimos</li>
+                      <li
+                        className="cursor-pointer hover:text-gray-300"
+                        onClick={() => selectTab("devolucaoEmprestimos")}
+                      >
+                        Devolução de Empréstimos
+                      </li>
                     )}
                     {(canAccessTabByLevel(levelUser, "emprestimoUniformes") ||
-                      canAccessTabByLevel(levelUser, "devolucaoEmprestimos")) && (
-                      <li className="my-1 border-t border-white/30" />
+                      canAccessTabByLevel(
+                        levelUser,
+                        "devolucaoEmprestimos",
+                      )) && <li className="my-1 border-t border-white/30" />}
+                    {canAccessTabByLevel(levelUser, "baixaDpUniformes") && (
+                      <li
+                        className="cursor-pointer hover:text-gray-300"
+                        onClick={() => selectTab("baixaDpUniformes")}
+                      >
+                        Baixa de Uniformes - DP
+                      </li>
                     )}
                     {canAccessTabByLevel(levelUser, "baixaDpUniformes") && (
-                      <li className="cursor-pointer hover:text-gray-300" onClick={() => selectTab("baixaDpUniformes")}>Baixa de Uniformes - DP</li>
-                    )}
-                    {canAccessTabByLevel(levelUser, "baixaDpUniformes") && (
                       <li className="my-1 border-t border-white/30" />
                     )}
-                    {canAccessTabByLevel(levelUser, "relatorioEstoqueUniformes") && (
-                      <li className="cursor-pointer hover:text-gray-300" onClick={() => selectTab("relatorioEstoqueUniformes")}>Relatório de Estoque</li>
+                    {canAccessTabByLevel(
+                      levelUser,
+                      "relatorioEstoqueUniformes",
+                    ) && (
+                      <li
+                        className="cursor-pointer hover:text-gray-300"
+                        onClick={() => selectTab("relatorioEstoqueUniformes")}
+                      >
+                        Relatório de Estoque
+                      </li>
                     )}
                   </ul>
                 )}
@@ -529,9 +601,7 @@ export default function Dashboard() {
                 onClick={() => selectTab("baixa")}
               >
                 <HiOutlineReceiptTax className="text-xl" />
-                <span
-                  className={`ml-3 ${hovered ? "opacity-100" : "hidden"}`}
-                >
+                <span className={`ml-3 ${hovered ? "opacity-100" : "hidden"}`}>
                   Baixa Financeira
                 </span>
               </li>
@@ -581,13 +651,17 @@ export default function Dashboard() {
                       </li>
                       <li
                         className="cursor-pointer hover:text-gray-300"
-                        onClick={() => selectTab("relatorioEmprestimosUniformes")}
+                        onClick={() =>
+                          selectTab("relatorioEmprestimosUniformes")
+                        }
                       >
                         Empréstimos de Uniformes
                       </li>
                       <li
                         className="cursor-pointer hover:text-gray-300"
-                        onClick={() => selectTab("relatorioVencimentosUniformes")}
+                        onClick={() =>
+                          selectTab("relatorioVencimentosUniformes")
+                        }
                       >
                         Vencimentos de Uniformes
                       </li>
@@ -663,4 +737,3 @@ export default function Dashboard() {
     </>
   );
 }
-

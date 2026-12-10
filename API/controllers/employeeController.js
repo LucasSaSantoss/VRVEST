@@ -358,7 +358,7 @@ export const getCpf = async (req, res) => {
         message: "Favor entrar em contato com a supervisão da rouparia.",
       });
     }
-    
+
     if (empl.active !== 1) {
       return res
         .status(200)
@@ -568,7 +568,7 @@ export const registrarKit = async (req, res) => {
       \nPrazo para devolução: ${dataParaDevol}.
       \nCaso o kit cirúrgico não seja devolvido dentro do prazo estabelecido, poderão ser aplicados descontos em seus honorários correspondentes ao valor do kit.
       \n\n Sistema atualmente em fase de testes.`,
-      emailCopiado
+      emailCopiado,
     );
 
     // ---------------- LOGS ----------------
@@ -656,7 +656,7 @@ export const devolverKit = async (req, res) => {
       "Devolução de Kit",
       `Olá ${pendenciaAtualizada.emplName}, seu kit foi devolvido com sucesso em ${dateBRNow.toLocaleString("pt-BR")}. 
       \n\n Sistema atualmente em fase de testes.`,
-      emailCopiado
+      emailCopiado,
     );
 
     // ---------------- LOGS ----------------
@@ -682,9 +682,9 @@ export const devolverKit = async (req, res) => {
     return res.json({
       success: true,
       message: `Pendência do dia ${new Date(
-        pendenciaAtualizada.date
+        pendenciaAtualizada.date,
       ).toLocaleString(
-        "pt-BR"
+        "pt-BR",
       )}, do colaborador ${pendenciaAtualizada.emplName} baixada com sucesso.`,
       pendencia: pendenciaAtualizada,
     });
@@ -760,7 +760,7 @@ export const updateEmpl = async (req, res) => {
       !sector ||
       !position ||
       !modality ||
-      !active
+      active == null
     ) {
       return res.status(400).json({
         success: false,

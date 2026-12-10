@@ -1,0 +1,293 @@
+import { PrismaClient } from "@prisma/client";
+
+const prisma = new PrismaClient();
+
+// CONSULTAR COLABORADOR PELO CPF
+export const consultarColaborador = async (req, res) => {
+  try {
+    const cpf = String(req.params.cpf || "").replace(/\D/g, "");
+
+    if (cpf.length !== 11) {
+      return res.status(400).json({
+        success: false,
+        message: "CPF inválido.",
+      });
+    }
+
+    const funcionario = await prisma.employee.findUnique({
+      where: { cpf },
+      select: {
+        id: true,
+        name: true,
+        cpf: true,
+        email: true,
+        matricula: true,
+        sector: true,
+        position: true,
+        modality: true,
+        active: true,
+        tempEmpl: true,
+      },
+    });
+
+    if (!funcionario) {
+      return res.status(404).json({
+        success: false,
+        message: "Colaborador não encontrado.",
+      });
+    }
+
+    return res.json({
+      success: true,
+      funcionario,
+    });
+  } catch (err) {
+    console.error("Erro ao consultar colaborador na integração:", err);
+
+    return res.status(500).json({
+      success: false,
+      message: "Erro ao consultar colaborador.",
+    });
+  }
+};
+
+// CADASTRAR COLABORADOR VIA E-PASS
+export const cadastrarColaborador = async (req, res) => {
+  try {
+    const {
+      name,
+      cpf,
+      email,
+      sector,
+      position,
+      modality,
+      matricula,
+      usuarioExternoId,
+      usuarioExternoNome,
+    } = req.body;
+
+    const cpfFormatado = String(cpf || "").replace(/\D/g, "");
+
+    // Validação dos dados obrigatórios
+    if (
+      !name ||
+      cpfFormatado.length !== 11 ||
+      !email ||
+      !sector ||
+      !position ||
+      !modality ||
+      !usuarioExternoNome ||
+      !Number.isInteger(Number(usuarioExternoId)) ||
+      Number(usuarioExternoId) <= 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Dados obrigatórios ausentes ou inválidos.",
+      });
+    }
+
+    // Verifica se o CPF já está cadastrado
+    const funcionarioExistente = await prisma.employee.findUnique({
+      where: { cpf: cpfFormatado },
+      select: {
+        id: true,
+        name: true,
+        cpf: true,
+        active: true,
+        tempEmpl: true,
+      },
+    });
+
+    if (funcionarioExistente) {
+      return res.status(409).json({
+        success: false,
+        jaCadastrado: true,
+        message: "Este CPF já possui cadastro no e-Vestuário.",
+        idExterno: funcionarioExistente.id,
+        funcionario: funcionarioExistente,
+      });
+    }
+
+    // Verifica se o email já está sendo utilizado
+    const emailExistente = await prisma.employee.findUnique({
+      where: { email: String(email).trim() },
+    });
+
+    if (emailExistente) {
+      return res.status(409).json({
+        success: false,
+        message: "Este email já está vinculado a outro colaborador.",
+      });
+    }
+
+    const idUsuarioIntegracao = Number(req.user.id);
+
+    if (!idUsuarioIntegracao) {
+      return res.status(500).json({
+        success: false,
+        message: "Usuário técnico da integração não identificado.",
+      });
+    }
+
+    // Cria o colaborador e registra a operação na mesma transação
+    const funcionario = await prisma.$transaction(async (tx) => {
+      const novoFuncionario = await tx.employee.create({
+        data: {
+          name: String(name).trim(),
+          cpf: cpfFormatado,
+          email: String(email).trim(),
+          sector: String(sector).trim(),
+          position: String(position).trim(),
+          modality: String(modality).trim(),
+          matricula: matricula ? String(matricula).trim() : null,
+
+          active: 1,
+          tempEmpl: 0,
+
+          cadUserID: idUsuarioIntegracao,
+          cadUserName: req.user.name,
+
+          cadOrigem: "EPASS",
+          cadUsuarioExternoId: Number(usuarioExternoId),
+          cadUsuarioExternoNome: String(usuarioExternoNome).trim(),
+        },
+      });
+
+      await tx.userLog.create({
+        data: {
+          userId: idUsuarioIntegracao,
+          action: "Cadastro de Funcionário via e-Pass",
+          changes: null,
+          newData: {
+            id: novoFuncionario.id,
+            name: novoFuncionario.name,
+            cpf: novoFuncionario.cpf,
+            origem: "EPASS",
+            usuarioExternoId: Number(usuarioExternoId),
+            usuarioExternoNome: String(usuarioExternoNome).trim(),
+          },
+        },
+      });
+
+      return novoFuncionario;
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Colaborador cadastrado com sucesso no e-Vestuário.",
+      idExterno: funcionario.id,
+      funcionario: {
+        id: funcionario.id,
+        name: funcionario.name,
+        cpf: funcionario.cpf,
+        active: funcionario.active,
+        tempEmpl: funcionario.tempEmpl,
+      },
+    });
+  } catch (err) {
+    console.error("Erro ao cadastrar colaborador via e-Pass:", err);
+
+    if (err.code === "P2002") {
+      return res.status(409).json({
+        success: false,
+        message: "CPF ou email já cadastrado no e-Vestuário.",
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Erro ao cadastrar colaborador.",
+    });
+  }
+};
+
+export const inativarColaborador = async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+
+    const { usuarioExternoId, usuarioExternoNome, observacao } = req.body;
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "ID do colaborador inválido.",
+      });
+    }
+
+    if (
+      !Number.isInteger(Number(usuarioExternoId)) ||
+      Number(usuarioExternoId) <= 0 ||
+      !usuarioExternoNome
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Identificação do usuário solicitante inválida.",
+      });
+    }
+
+    const funcionario = await prisma.employee.findUnique({
+      where: { id },
+    });
+
+    if (!funcionario) {
+      return res.status(404).json({
+        success: false,
+        message: "Colaborador não encontrado.",
+      });
+    }
+
+    if (funcionario.active === 0) {
+      return res.json({
+        success: true,
+        jaInativo: true,
+        message: "Colaborador já está inativo no e-Vestuário.",
+        idExterno: funcionario.id,
+      });
+    }
+
+    const resultado = await prisma.$transaction(async (tx) => {
+      const atualizado = await tx.employee.update({
+        where: { id },
+        data: { active: 0 },
+      });
+
+      await tx.userLog.create({
+        data: {
+          userId: req.user.id,
+          action: "Inativação de Funcionário via e-Pass",
+          changes: {
+            active: {
+              old: funcionario.active,
+              new: 0,
+            },
+          },
+          newData: {
+            id: atualizado.id,
+            name: atualizado.name,
+            cpf: atualizado.cpf,
+            origemOperacao: "EPASS",
+            usuarioExternoId: Number(usuarioExternoId),
+            usuarioExternoNome: String(usuarioExternoNome).trim(),
+            observacao: observacao || null,
+          },
+        },
+      });
+
+      return atualizado;
+    });
+
+    return res.json({
+      success: true,
+      message: "Colaborador inativado com sucesso no e-Vestuário.",
+      idExterno: resultado.id,
+      active: resultado.active,
+    });
+  } catch (err) {
+    console.error("Erro ao inativar colaborador via e-Pass:", err);
+
+    return res.status(500).json({
+      success: false,
+      message: "Erro ao inativar colaborador.",
+    });
+  }
+};

@@ -13,6 +13,7 @@ import specialtyRoutes from "./routes/specialtyRoutes.js";
 import logRoutes from "./routes/logRoutes.js";
 import uniformRoutes from "./routes/uniformRoutes.js";
 import uniformStockRoutes from "./routes/uniformStockRoutes.js";
+import integracaoRoutes from "./routes/integracaoRoutes.js";
 
 import dotenv from "dotenv";
 dotenv.config();
@@ -37,5 +38,6 @@ app.use("/api/items", itemsRoutes);
 app.use("/api/log", logRoutes);
 app.use("/api/uniforms", uniformRoutes);
 app.use("/api/uniform-stock", uniformStockRoutes);
+app.use("/api/integracao", integracaoRoutes);
 
 app.listen(3000, () => console.log("Server rodando na porta 3000"));

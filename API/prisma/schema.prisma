@@ -51,6 +51,9 @@ model Employee {
   uniformWithdrawals UniformWithdrawal[]
   uniformLoans       UniformLoan[]
   legacyUniformBaseline UniformLegacyWithdrawalBaseline?
+  cadOrigem             String  @default("EVESTUARIO") @db.VarChar(20)
+  cadUsuarioExternoId   Int?
+  cadUsuarioExternoNome String? @db.VarChar(100)
 }
 
 model Pendency {
