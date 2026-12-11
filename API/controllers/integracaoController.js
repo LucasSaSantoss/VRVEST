@@ -291,3 +291,129 @@ export const inativarColaborador = async (req, res) => {
     });
   }
 };
+
+export const consultarColaboradorPorId = async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "ID do colaborador inválido.",
+      });
+    }
+
+    const funcionario = await prisma.employee.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        name: true,
+        cpf: true,
+        email: true,
+        matricula: true,
+        sector: true,
+        position: true,
+        modality: true,
+        active: true,
+        tempEmpl: true,
+      },
+    });
+
+    if (!funcionario) {
+      return res.status(404).json({
+        success: false,
+        message: "Colaborador não encontrado.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      funcionario,
+    });
+  } catch (error) {
+    console.error("Erro ao consultar colaborador por ID:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Erro ao consultar colaborador.",
+    });
+  }
+};
+
+// LISTAR COLABORADORES PARA INTEGRAÇÃO COM E-PASS
+export const listarColaboradoresIntegracao = async (req, res) => {
+  try {
+    const { busca, ativo } = req.query;
+
+    const where = {
+      tempEmpl: 0,
+    };
+
+    // BUSCA POR NOME, CPF OU MATRÍCULA
+    if (busca && String(busca).trim()) {
+      const termo = String(busca).trim();
+      const termoNumerico = termo.replace(/\D/g, "");
+
+      where.OR = [
+        {
+          name: {
+            contains: termo,
+          },
+        },
+        ...(termoNumerico
+          ? [
+              {
+                cpf: {
+                  contains: termoNumerico,
+                },
+              },
+            ]
+          : []),
+        {
+          matricula: {
+            contains: termo,
+          },
+        },
+      ];
+    }
+
+    // FILTRO OPCIONAL POR SITUAÇÃO CADASTRAL
+    if (ativo === "true") {
+      where.active = 1;
+    } else if (ativo === "false") {
+      where.active = 0;
+    }
+
+    const colaboradores = await prisma.employee.findMany({
+      where,
+      select: {
+        id: true,
+        name: true,
+        cpf: true,
+        email: true,
+        matricula: true,
+        sector: true,
+        position: true,
+        modality: true,
+        active: true,
+        tempEmpl: true,
+      },
+      orderBy: {
+        name: "asc",
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      total: colaboradores.length,
+      colaboradores,
+    });
+  } catch (err) {
+    console.error("Erro ao listar colaboradores para integração:", err);
+
+    return res.status(500).json({
+      success: false,
+      message: "Erro ao listar colaboradores.",
+    });
+  }
+};
