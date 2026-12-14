@@ -346,15 +346,25 @@ export const consultarColaboradorPorId = async (req, res) => {
 };
 
 // LISTAR COLABORADORES PARA INTEGRAÇÃO COM E-PASS
+
 export const listarColaboradoresIntegracao = async (req, res) => {
   try {
-    const { busca, ativo } = req.query;
+    const { busca, ativo, pagina, limite } = req.query;
+
+    // CONFIGURAÇÃO DA PAGINAÇÃO
+
+    const paginaAtual = Math.max(1, parseInt(pagina, 10) || 1);
+    const limiteRegistros = Math.min(
+      100,
+      Math.max(1, parseInt(limite, 10) || 20),
+    );
 
     const where = {
       tempEmpl: 0,
     };
 
     // BUSCA POR NOME, CPF OU MATRÍCULA
+
     if (busca && String(busca).trim()) {
       const termo = String(busca).trim();
       const termoNumerico = termo.replace(/\D/g, "");
@@ -367,12 +377,12 @@ export const listarColaboradoresIntegracao = async (req, res) => {
         },
         ...(termoNumerico
           ? [
-            {
-              cpf: {
-                contains: termoNumerico,
+              {
+                cpf: {
+                  contains: termoNumerico,
+                },
               },
-            },
-          ]
+            ]
           : []),
         {
           matricula: {
@@ -383,38 +393,58 @@ export const listarColaboradoresIntegracao = async (req, res) => {
     }
 
     // FILTRO OPCIONAL POR SITUAÇÃO CADASTRAL
+
     if (ativo === "true") {
       where.active = 1;
     } else if (ativo === "false") {
       where.active = 0;
     }
 
-    const colaboradores = await prisma.employee.findMany({
-      where,
-      select: {
-        id: true,
-        name: true,
-        cpf: true,
-        email: true,
-        matricula: true,
-        sector: true,
-        position: true,
-        modality: true,
-        active: true,
-        tempEmpl: true,
-        cadUserID: true,
-        cadUserName: true,
-        cadUsuarioExternoId: true,
-        cadUsuarioExternoNome: true,
-      },
-      orderBy: {
-        name: "asc",
-      },
-    });
+    // CONSULTAR TOTAL, IDS E REGISTROS DA PÁGINA
+
+    const [total, ids, colaboradores] = await Promise.all([
+      prisma.employee.count({
+        where,
+      }),
+
+      prisma.employee.findMany({
+        where,
+        select: {
+          id: true,
+        },
+      }),
+
+      prisma.employee.findMany({
+        where,
+        skip: (paginaAtual - 1) * limiteRegistros,
+        take: limiteRegistros,
+        select: {
+          id: true,
+          name: true,
+          cpf: true,
+          email: true,
+          matricula: true,
+          sector: true,
+          position: true,
+          modality: true,
+          active: true,
+          tempEmpl: true,
+          cadUserID: true,
+          cadUserName: true,
+          cadUsuarioExternoId: true,
+          cadUsuarioExternoNome: true,
+        },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+      }),
+    ]);
 
     return res.status(200).json({
       success: true,
-      total: colaboradores.length,
+      total,
+      pagina: paginaAtual,
+      limite: limiteRegistros,
+      totalPaginas: Math.ceil(total / limiteRegistros),
+      ids: ids.map((colaborador) => colaborador.id),
       colaboradores,
     });
   } catch (err) {
@@ -426,7 +456,6 @@ export const listarColaboradoresIntegracao = async (req, res) => {
     });
   }
 };
-
 
 // ATUALIZAR COLABORADOR VIA E-PASS
 export const atualizarColaborador = async (req, res) => {
@@ -592,7 +621,6 @@ export const atualizarColaborador = async (req, res) => {
         tempEmpl: resultado.tempEmpl,
       },
     });
-
   } catch (err) {
     console.error("Erro ao atualizar colaborador via e-Pass:", err);
 

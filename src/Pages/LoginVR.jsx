@@ -1,151 +1,282 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { loginUsuario } from "../services/api";
+import "./LoginVR.css";
+
+function Particulas() {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+
+    let animationFrame;
+    let particulas = [];
+    let largura = 0;
+    let altura = 0;
+
+    const reduzirMovimento = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+
+    const redimensionar = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      largura = window.innerWidth;
+      altura = window.innerHeight;
+
+      canvas.width = largura * dpr;
+      canvas.height = altura * dpr;
+      canvas.style.width = `${largura}px`;
+      canvas.style.height = `${altura}px`;
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const quantidade = Math.min(
+        90,
+        Math.max(35, Math.floor((largura * altura) / 16000)),
+      );
+
+      particulas = Array.from({ length: quantidade }, () => ({
+        x: Math.random() * largura,
+        y: Math.random() * altura,
+        vx: (Math.random() - 0.5) * 0.45,
+        vy: (Math.random() - 0.5) * 0.45,
+        raio: Math.random() * 1.8 + 0.6,
+      }));
+    };
+
+    const desenhar = () => {
+      ctx.clearRect(0, 0, largura, altura);
+
+      particulas.forEach((p) => {
+        if (!reduzirMovimento) {
+          p.x += p.vx;
+          p.y += p.vy;
+        }
+
+        if (p.x < 0 || p.x > largura) p.vx *= -1;
+        if (p.y < 0 || p.y > altura) p.vy *= -1;
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.raio, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(160, 225, 255, 0.75)";
+        ctx.fill();
+      });
+
+      // Conexões entre partículas próximas
+      for (let i = 0; i < particulas.length; i++) {
+        for (let j = i + 1; j < particulas.length; j++) {
+          const dx = particulas[i].x - particulas[j].x;
+          const dy = particulas[i].y - particulas[j].y;
+          const distancia = Math.sqrt(dx * dx + dy * dy);
+
+          if (distancia < 125) {
+            ctx.beginPath();
+            ctx.moveTo(particulas[i].x, particulas[i].y);
+            ctx.lineTo(particulas[j].x, particulas[j].y);
+
+            ctx.strokeStyle = `rgba(130, 210, 255, ${
+              0.16 * (1 - distancia / 125)
+            })`;
+
+            ctx.lineWidth = 0.7;
+            ctx.stroke();
+          }
+        }
+      }
+
+      if (!reduzirMovimento) {
+        animationFrame = requestAnimationFrame(desenhar);
+      }
+    };
+
+    redimensionar();
+    desenhar();
+
+    window.addEventListener("resize", redimensionar);
+
+    return () => {
+      cancelAnimationFrame(animationFrame);
+      window.removeEventListener("resize", redimensionar);
+    };
+  }, []);
+
+  return <canvas ref={canvasRef} className="particulas-canvas" />;
+}
 
 export default function LoginVR() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [popupTemporario, setPopupTemporario] = useState(false);
+  const [mostrarSenha, setMostrarSenha] = useState(false);
+  const [carregando, setCarregando] = useState(false);
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    setError("");
-    setPopupTemporario(false);
 
-    const res = await loginUsuario({ email, password });
-    
-    if (res.success) {
-      localStorage.setItem("token", res.token);
-      window.location.href = "/dashboard";
-    } else {
-      setError(res.message || "Usuário ou senha incorretos.");
-      setPopupTemporario(true);
-      setTimeout(() => setPopupTemporario(false), 3000);
+    if (carregando) return;
+
+    setError("");
+    setCarregando(true);
+
+    try {
+      const res = await loginUsuario({ email, password });
+
+      if (res.success) {
+        localStorage.setItem("token", res.token);
+        window.location.href = "/dashboard";
+      } else {
+        setError(res.message || "Usuário ou senha incorretos.");
+      }
+    } catch (err) {
+      setError(
+        "Não foi possível realizar o login. Verifique sua conexão e tente novamente.",
+      );
+    } finally {
+      setCarregando(false);
     }
   };
 
   return (
-    <div className="min-h-screen w-full font-sans bg-white flex flex-col md:flex-row overflow-hidden">
-      {/* LADO ESQUERDO */}
-      <div className="w-full md:w-2/3 bg-white flex flex-col justify-between p-3 md:p-5">
-        {/* Cabeçalho */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center">
-          <div className="flex flex-col mt-1 md:mt-1">
-            <span className="text-4xl md:text-6xl font-bold text-gray-800">
-              e - Vestuário
-            </span>
-            <div className="mt-4 md:mt-6">
-              <h1 className="text-lg md:text-2xl font-bold text-gray-800">
-                Sistema de Gerenciamento de Vestuário
-              </h1>
-              <p className="text-gray-600 mt-2 uppercase text-sm md:text-base">
-                Versão de Lançamento
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center justify-center mt-1 md:mt-0">
-            <img
-              className="w-32 md:w-52"
-              src="https://vrdocs.hmas.com.br/images/Logo_Viva-Rio.png"
-              alt="Logo Viva-Rio"
-            />
-          </div>
-        </div>
-
-        {/* Imagem Central */}
-        <div className="flex justify-center items-center mt-5 mb-6 md:mb-10">
-          <img
-            className="w-3/4 md:w-[60vh] max-w-[500px]"
-            src="https://vrdocs.hmas.com.br/images/index_giphy.webp"
-            alt="Animação do sistema"
-          />
-        </div>
+    <main className="login-container">
+      {/* FUNDO ANIMADO */}
+      <div className="background-effects">
+        <div className="gradient-orb orb-one" />
+        <div className="gradient-orb orb-two" />
+        <div className="gradient-orb orb-three" />
       </div>
 
-      {/* LADO DIREITO */}
-      <div className="w-full md:w-1/3 bg-[#2faed4] flex flex-col items-center justify-start text-white p-6 md:p-8 relative">
-        {/* Logo Superior */}
-        <div className="w-[70%] flex items-center justify-center mt-10 md:mt-16 mb-10 md:mb-20">
+      {/* PARTICULAS */}
+      <Particulas />
+
+      {/* CARTÃO DE LOGIN */}
+      <section className="login-card">
+        {/* LOGOTIPOS */}
+        <div className="login-logos">
           <img
-            className="w-48 md:w-64"
+            src="https://vrdocs.hmas.com.br/images/Logo_Viva-Rio.png"
+            alt="Viva Rio"
+            className="logo-viva-rio"
+          />
+
+          <div className="logo-divider" />
+
+          <img
             src="https://vrdocs.hmas.com.br/images/AlbertSchweitzer_Branco.png"
-            alt="VR Vest Image"
+            alt="Hospital Municipal Albert Schweitzer"
+            className="logo-hospital"
           />
         </div>
 
-        {/* Formulário */}
-        <form
-          className="w-full max-w-sm flex flex-col gap-4"
-          onSubmit={handleLogin}
-        >
-          <div className="flex flex-col gap-2">
-            <label htmlFor="email" className="text-sm md:text-base">
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="rounded-lg h-10 px-3 text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-sm md:text-base"
-              placeholder="email@example.com"
-            />
+        {/* IDENTIDADE */}
+        <div className="login-heading">
+          <h1>e - Vestuário</h1>
+
+          <p>Sistema de Gerenciamento de Vestuário</p>
+
+          {/* <span className="login-version">AMBIENTE INSTITUCIONAL</span> */}
+        </div>
+
+        {/* FORMULÁRIO */}
+        <form onSubmit={handleLogin} className="login-form">
+          <div className="form-heading">
+            <h2>Bem-vindo!</h2>
+            <p>Entre com suas credenciais para continuar.</p>
           </div>
 
-          <div className="flex flex-col gap-2">
-            <label htmlFor="password" className="text-sm md:text-base">
-              Senha
-            </label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="rounded-lg h-10 px-3 text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white text-sm md:text-base"
-              placeholder="Password"
-            />
+          {/* EMAIL */}
+          <div className="login-field">
+            <label htmlFor="email">E-mail</label>
+
+            <div className="input-wrapper">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+              >
+                <rect x="3" y="5" width="18" height="14" rx="2" />
+                <path d="m3 7 9 6 9-6" />
+              </svg>
+
+              <input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="seu.email@vivario.org.br"
+                autoComplete="username"
+                required
+              />
+            </div>
           </div>
 
-          <button
-            type="submit"
-            className="py-2 bg-blue-600 rounded-md text-white font-semibold hover:bg-blue-800 transition-colors mt-6 text-sm md:text-base"
-          >
-            Entrar
+          {/* SENHA */}
+          <div className="login-field">
+            <label htmlFor="password">Senha</label>
+
+            <div className="input-wrapper">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+              >
+                <rect x="4" y="10" width="16" height="11" rx="2" />
+                <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+              </svg>
+
+              <input
+                id="password"
+                type={mostrarSenha ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Digite sua senha"
+                autoComplete="current-password"
+                required
+              />
+
+              <button
+                type="button"
+                className="toggle-password"
+                onClick={() => setMostrarSenha(!mostrarSenha)}
+                aria-label={mostrarSenha ? "Ocultar senha" : "Mostrar senha"}
+              >
+                {mostrarSenha ? "Ocultar" : "Mostrar"}
+              </button>
+            </div>
+          </div>
+
+          {/* ERRO */}
+          {error && (
+            <div className="login-error" role="alert">
+              <span>!</span>
+              {error}
+            </div>
+          )}
+
+          {/* BOTÃO */}
+          <button type="submit" className="login-button" disabled={carregando}>
+            {carregando ? (
+              <>
+                <span className="loading-spinner" />
+                Entrando...
+              </>
+            ) : (
+              "Entrar"
+            )}
           </button>
         </form>
 
-        {/* POPUP DE ERRO */}
-        {popupTemporario && (
-          <div className="absolute bottom-6 right-6 bg-red-500 text-white px-6 py-3 rounded-lg shadow-lg animate-fadeInOut">
-            {error}
-          </div>
-        )}
+        {/* RODAPÉ */}
+        <footer className="login-footer">
+          <span>Viva Rio</span>
+          <span className="footer-dot">•</span>
+          <span>Hospital Municipal Albert Schweitzer</span>
+        </footer>
+      </section>
 
-        {/* Animação Popup */}
-        <style jsx>{`
-          @keyframes fadeInOut {
-            0% {
-              opacity: 0;
-              transform: translateY(10px);
-            }
-            10% {
-              opacity: 1;
-              transform: translateY(0);
-            }
-            90% {
-              opacity: 1;
-              transform: translateY(0);
-            }
-            100% {
-              opacity: 0;
-              transform: translateY(10px);
-            }
-          }
-          .animate-fadeInOut {
-            animation: fadeInOut 3s ease-in-out;
-          }
-        `}</style>
-      </div>
-    </div>
+      <div className="background-caption">SISTEMA DE GESTÃO INSTITUCIONAL</div>
+    </main>
   );
 }
