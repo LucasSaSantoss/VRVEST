@@ -180,6 +180,11 @@ export const cadastrarColaborador = async (req, res) => {
         id: funcionario.id,
         name: funcionario.name,
         cpf: funcionario.cpf,
+        email: funcionario.email,
+        sector: funcionario.sector,
+        position: funcionario.position,
+        modality: funcionario.modality,
+        matricula: funcionario.matricula,
         active: funcionario.active,
         tempEmpl: funcionario.tempEmpl,
       },
@@ -362,12 +367,12 @@ export const listarColaboradoresIntegracao = async (req, res) => {
         },
         ...(termoNumerico
           ? [
-              {
-                cpf: {
-                  contains: termoNumerico,
-                },
+            {
+              cpf: {
+                contains: termoNumerico,
               },
-            ]
+            },
+          ]
           : []),
         {
           matricula: {
@@ -397,6 +402,10 @@ export const listarColaboradoresIntegracao = async (req, res) => {
         modality: true,
         active: true,
         tempEmpl: true,
+        cadUserID: true,
+        cadUserName: true,
+        cadUsuarioExternoId: true,
+        cadUsuarioExternoNome: true,
       },
       orderBy: {
         name: "asc",
@@ -414,6 +423,189 @@ export const listarColaboradoresIntegracao = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Erro ao listar colaboradores.",
+    });
+  }
+};
+
+
+// ATUALIZAR COLABORADOR VIA E-PASS
+export const atualizarColaborador = async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+
+    const {
+      name,
+      cpf,
+      email,
+      sector,
+      position,
+      modality,
+      matricula,
+      usuarioExternoId,
+      usuarioExternoNome,
+    } = req.body;
+
+    const cpfFormatado = String(cpf || "").replace(/\D/g, "");
+    const emailFormatado = String(email || "").trim();
+
+    // Validar ID
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "ID do colaborador inválido.",
+      });
+    }
+
+    // Validar dados obrigatórios
+    if (
+      !name?.trim() ||
+      cpfFormatado.length !== 11 ||
+      !emailFormatado ||
+      !sector?.trim() ||
+      !position?.trim() ||
+      !modality?.trim() ||
+      !usuarioExternoNome?.trim() ||
+      !Number.isInteger(Number(usuarioExternoId)) ||
+      Number(usuarioExternoId) <= 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Dados obrigatórios ausentes ou inválidos.",
+      });
+    }
+
+    const idUsuarioIntegracao = Number(req.user.id);
+
+    if (!idUsuarioIntegracao) {
+      return res.status(500).json({
+        success: false,
+        message: "Usuário técnico da integração não identificado.",
+      });
+    }
+
+    // Consultar colaborador
+    const funcionario = await prisma.employee.findUnique({
+      where: { id },
+    });
+
+    if (!funcionario) {
+      return res.status(404).json({
+        success: false,
+        message: "Colaborador não encontrado.",
+      });
+    }
+
+    // Verificar CPF duplicado, desconsiderando o próprio registro
+    const cpfExistente = await prisma.employee.findFirst({
+      where: {
+        cpf: cpfFormatado,
+        id: { not: id },
+      },
+    });
+
+    if (cpfExistente) {
+      return res.status(409).json({
+        success: false,
+        message: "Este CPF já está vinculado a outro colaborador.",
+      });
+    }
+
+    // Verificar email duplicado, desconsiderando o próprio registro
+    const emailExistente = await prisma.employee.findFirst({
+      where: {
+        email: emailFormatado,
+        id: { not: id },
+      },
+    });
+
+    if (emailExistente) {
+      return res.status(409).json({
+        success: false,
+        message: "Este email já está vinculado a outro colaborador.",
+      });
+    }
+
+    const dadosAtualizados = {
+      name: String(name).trim(),
+      cpf: cpfFormatado,
+      email: emailFormatado,
+      sector: String(sector).trim(),
+      position: String(position).trim(),
+      modality: String(modality).trim(),
+      matricula: matricula ? String(matricula).trim() : null,
+    };
+
+    // Registrar alterações e atualizar na mesma transação
+    const resultado = await prisma.$transaction(async (tx) => {
+      const atualizado = await tx.employee.update({
+        where: { id },
+        data: dadosAtualizados,
+      });
+
+      const camposAuditados = Object.keys(dadosAtualizados);
+
+      const changes = {};
+
+      for (const campo of camposAuditados) {
+        if (funcionario[campo] !== dadosAtualizados[campo]) {
+          changes[campo] = {
+            old: funcionario[campo],
+            new: dadosAtualizados[campo],
+          };
+        }
+      }
+
+      await tx.userLog.create({
+        data: {
+          userId: idUsuarioIntegracao,
+          action: "Edição de Funcionário via e-Pass",
+          changes,
+          newData: {
+            id: atualizado.id,
+            name: atualizado.name,
+            cpf: atualizado.cpf,
+            email: atualizado.email,
+            origemOperacao: "EPASS",
+            usuarioExternoId: Number(usuarioExternoId),
+            usuarioExternoNome: String(usuarioExternoNome).trim(),
+          },
+        },
+      });
+
+      return atualizado;
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Colaborador atualizado com sucesso no e-Vestuário.",
+      idExterno: resultado.id,
+      funcionario: {
+        id: resultado.id,
+        name: resultado.name,
+        cpf: resultado.cpf,
+        email: resultado.email,
+        matricula: resultado.matricula,
+        sector: resultado.sector,
+        position: resultado.position,
+        modality: resultado.modality,
+        active: resultado.active,
+        tempEmpl: resultado.tempEmpl,
+      },
+    });
+
+  } catch (err) {
+    console.error("Erro ao atualizar colaborador via e-Pass:", err);
+
+    if (err.code === "P2002") {
+      return res.status(409).json({
+        success: false,
+        message: "CPF ou email já cadastrado no e-Vestuário.",
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Erro ao atualizar colaborador.",
     });
   }
 };

@@ -32,6 +32,7 @@ export const loginUser = async (req, res) => {
         .json({ success: false, message: "Usuário Inativo." });
     }
 
+   
     // Gerar JWT
     const token = jwt.sign(
       {
@@ -45,7 +46,7 @@ export const loginUser = async (req, res) => {
       process.env.JWT_SECRET /*|| "segredo_supersecreto",*/,
       { expiresIn: "5h" } // expira em 5 horas
     );
-
+    
     return res.status(200).json({
       success: true,
       message: "Login bem-sucedido",
