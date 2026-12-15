@@ -452,7 +452,7 @@ export const listarColaboradoresIntegracao = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Erro ao listar colaboradores.",
+      message: err.message,
     });
   }
 };
